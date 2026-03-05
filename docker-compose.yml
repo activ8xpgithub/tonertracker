@@ -1,0 +1,55 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: tonertrack-db
+    restart: unless-stopped
+    environment:
+      TZ: America/Chicago
+      POSTGRES_DB: tonertrack
+      POSTGRES_USER: tonertrack
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tonertrack"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - internal
+
+  app:
+    container_name: tonertrack-app
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      TZ: America/Chicago
+      APP_PASSWORD: ${APP_PASSWORD}
+      DATABASE_URL: postgresql://tonertrack:${DB_PASSWORD}@db:5432/tonertrack
+      PORT: "3000"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - internal
+      - webproxy
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=webproxy"
+      - "traefik.http.routers.tonertracker.rule=Host(`tonertrack.prescottschool.net`)"
+      - "traefik.http.routers.tonertracker.entrypoints=websecure"
+      - "traefik.http.routers.tonertracker.tls.certresolver=le"
+      - "traefik.http.services.tonertracker.loadbalancer.server.port=3000"
+
+volumes:
+  pgdata:
+
+networks:
+  internal:
+    driver: bridge
+  webproxy:
+    external: true
+    name: webproxy

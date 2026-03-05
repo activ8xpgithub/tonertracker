@@ -1,0 +1,47 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: tonertrack-db
+    restart: unless-stopped
+    environment:
+      TZ: America/Chicago
+      POSTGRES_DB: tonertrack
+      POSTGRES_USER: tonertrack
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-tonertrack_secret_2026}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tonertrack"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - internal
+
+  app:
+    container_name: tonertrack-app
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      TZ: America/Chicago
+      APP_PASSWORD: "psd#Taggert05"
+      DATABASE_URL: postgresql://tonertrack:${DB_PASSWORD:-tonertrack_secret_2026}@db:5432/tonertrack
+      PORT: "3000"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - internal
+      - webproxy
+
+volumes:
+  pgdata:
+
+networks:
+  internal:
+    driver: bridge
+  webproxy:
+    external: true

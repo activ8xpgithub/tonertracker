@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TonerTrack — Bulk Level Update</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Syne:wght@400;600;700;800&display=swap');
+
+  :root {
+    --bg: #0d0d0f;
+    --surface: #141418;
+    --surface2: #1c1c22;
+    --border: #2a2a33;
+    --text: #e8e8f0;
+    --muted: #5a5a70;
+    --accent: #00e5a0;
+    --accent-dim: rgba(0,229,160,0.12);
+    --cyan-c: #00cfff;
+    --magenta-c: #ff3fa4;
+    --yellow-c: #ffd600;
+    --black-c: #9090a8;
+    --danger: #ff4545;
+    --success: #00e5a0;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    padding: 0 0 80px;
+  }
+
+  /* ── Header ── */
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: rgba(13,13,15,0.92);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    padding: 16px 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  .logo {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--accent);
+    font-family: 'JetBrains Mono', monospace;
+  }
+
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  #status-bar {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+    min-width: 200px;
+    text-align: right;
+  }
+  #status-bar.saving { color: var(--accent); }
+  #status-bar.error  { color: var(--danger); }
+  #status-bar.done   { color: var(--success); }
+
+  .btn {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+    font-size: 13px;
+    letter-spacing: 0.06em;
+    padding: 9px 20px;
+    border-radius: 6px;
+    border: none;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .btn-primary {
+    background: var(--accent);
+    color: #000;
+  }
+  .btn-primary:hover { background: #00ffc3; transform: translateY(-1px); }
+  .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+  .btn-ghost {
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--border);
+  }
+  .btn-ghost:hover { color: var(--text); border-color: var(--muted); }
+
+  /* ── Toolbar ── */
+  .toolbar {
+    padding: 20px 32px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .search-wrap {
+    position: relative;
+    flex: 1;
+    min-width: 200px;
+    max-width: 360px;
+  }
+  .search-wrap svg {
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--muted);
+    pointer-events: none;
+  }
+  #search {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    padding: 9px 12px 9px 36px;
+    border-radius: 6px;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  #search:focus { border-color: var(--accent); }
+  #search::placeholder { color: var(--muted); }
+
+  .filter-btn {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    padding: 7px 14px;
+    border-radius: 5px;
+    border: 1px solid var(--border);
+    background: var(--surface2);
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.15s;
+    text-transform: uppercase;
+  }
+  .filter-btn:hover, .filter-btn.active {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--accent-dim);
+  }
+
+  .spacer { flex: 1; }
+
+  .quick-fill {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .quick-fill label {
+    font-size: 12px;
+    color: var(--muted);
+    font-family: 'JetBrains Mono', monospace;
+    white-space: nowrap;
+  }
+  #quick-val {
+    width: 60px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+    padding: 7px 10px;
+    border-radius: 6px;
+    outline: none;
+    text-align: center;
+  }
+  #quick-val:focus { border-color: var(--accent); }
+
+  /* ── Grid ── */
+  #grid {
+    padding: 24px 32px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+    gap: 12px;
+  }
+
+  .device-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .device-card:hover {
+    border-color: #3a3a46;
+    box-shadow: 0 4px 24px rgba(0,0,0,0.4);
+  }
+  .device-card.dirty {
+    border-color: rgba(0,229,160,0.35);
+  }
+  .device-card.saved {
+    border-color: rgba(0,229,160,0.6);
+  }
+
+  .card-head {
+    padding: 14px 16px 10px;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .card-name {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text);
+    line-height: 1.2;
+    text-transform: capitalize;
+  }
+  .card-model {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    margin-top: 3px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  .card-badge {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    padding: 3px 7px;
+    border-radius: 4px;
+    flex-shrink: 0;
+    text-transform: uppercase;
+  }
+  .badge-color {
+    background: rgba(0,207,255,0.12);
+    color: var(--cyan-c);
+    border: 1px solid rgba(0,207,255,0.25);
+  }
+  .badge-bw {
+    background: rgba(144,144,168,0.1);
+    color: var(--black-c);
+    border: 1px solid rgba(144,144,168,0.2);
+  }
+
+  .toners {
+    padding: 0 16px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .toner-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .toner-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .dot-cyan    { background: var(--cyan-c); }
+  .dot-magenta { background: var(--magenta-c); }
+  .dot-yellow  { background: var(--yellow-c); }
+  .dot-black   { background: var(--black-c); }
+
+  .toner-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    width: 54px;
+    flex-shrink: 0;
+  }
+
+  .toner-track {
+    flex: 1;
+    position: relative;
+    height: 6px;
+    background: var(--surface2);
+    border-radius: 3px;
+    overflow: visible;
+  }
+
+  .toner-fill {
+    position: absolute;
+    left: 0; top: 0; height: 100%;
+    border-radius: 3px;
+    transition: width 0.2s;
+    pointer-events: none;
+  }
+  .fill-cyan    { background: var(--cyan-c); }
+  .fill-magenta { background: var(--magenta-c); }
+  .fill-yellow  { background: var(--yellow-c); }
+  .fill-black   { background: var(--black-c); }
+
+  input[type="range"] {
+    position: absolute;
+    left: 0; top: -5px;
+    width: 100%;
+    height: 16px;
+    opacity: 0;
+    cursor: pointer;
+    margin: 0;
+  }
+
+  .toner-val {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    font-weight: 600;
+    width: 36px;
+    text-align: right;
+    flex-shrink: 0;
+    transition: color 0.15s;
+  }
+  .val-high   { color: var(--success); }
+  .val-mid    { color: var(--yellow-c); }
+  .val-low    { color: var(--danger); }
+
+  .toner-input {
+    width: 44px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    padding: 3px 6px;
+    border-radius: 4px;
+    text-align: center;
+    outline: none;
+    flex-shrink: 0;
+  }
+  .toner-input:focus { border-color: var(--accent); }
+
+  /* ── Loading / Empty ── */
+  #loading {
+    padding: 80px;
+    text-align: center;
+    color: var(--muted);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 13px;
+  }
+  .spinner {
+    display: inline-block;
+    width: 20px; height: 20px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+    margin-bottom: 12px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── Save bar ── */
+  #save-bar {
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    background: rgba(13,13,15,0.95);
+    backdrop-filter: blur(12px);
+    border-top: 1px solid var(--border);
+    padding: 14px 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    transform: translateY(100%);
+    transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  #save-bar.visible { transform: translateY(0); }
+
+  #save-summary {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  #save-summary strong { color: var(--accent); }
+
+  .save-actions { display: flex; gap: 10px; }
+
+  /* ── Progress overlay ── */
+  #progress-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(13,13,15,0.85);
+    z-index: 200;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 16px;
+  }
+  #progress-overlay.show { display: flex; }
+  #progress-text {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 14px;
+    color: var(--text);
+  }
+  #progress-bar-wrap {
+    width: 320px;
+    height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+  #progress-bar {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 2px;
+    width: 0%;
+    transition: width 0.2s;
+  }
+
+
+</style>
+</head>
+<body>
+
+<header>
+  <span class="logo">TonerTrack // Bulk Update</span>
+  <div class="header-right">
+    <span id="status-bar">—</span>
+    <button class="btn btn-ghost" onclick="connect()">↺ Reload</button>
+    <button class="btn btn-ghost" onclick="resetAll()">Reset Changes</button>
+  </div>
+</header>
+
+
+
+<div class="toolbar">
+  <div class="search-wrap">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+    <input id="search" type="text" placeholder="Search devices..." oninput="filterCards()" />
+  </div>
+  <button class="filter-btn active" data-filter="all" onclick="setFilter('all', this)">All</button>
+  <button class="filter-btn" data-filter="color" onclick="setFilter('color', this)">Color</button>
+  <button class="filter-btn" data-filter="bw" onclick="setFilter('bw', this)">B&amp;W</button>
+  <button class="filter-btn" data-filter="low" onclick="setFilter('low', this)">Low (&lt;25%)</button>
+  <div class="spacer"></div>
+  <div class="quick-fill">
+    <label>Fill visible:</label>
+    <input id="quick-val" type="number" min="0" max="100" value="50" />
+    <button class="btn btn-ghost" onclick="quickFill()">Apply</button>
+  </div>
+</div>
+
+<div id="loading">
+  <div class="spinner"></div><br>
+  Loading devices…
+</div>
+<div id="grid" style="display:none"></div>
+
+<div id="save-bar">
+  <span id="save-summary">0 changes pending</span>
+  <div class="save-actions">
+    <button class="btn btn-ghost" onclick="discardChanges()">Discard</button>
+    <button class="btn btn-primary" onclick="saveAll()">Save All Changes</button>
+  </div>
+</div>
+
+<div id="progress-overlay">
+  <div class="spinner" style="width:28px;height:28px;border-width:3px"></div>
+  <div id="progress-text">Saving…</div>
+  <div id="progress-bar-wrap"><div id="progress-bar"></div></div>
+</div>
+
+<script>
+let apiBase = window.location.origin;
+let allDevices = [];   // { id, name, model, isColor, toners: [{color, level, name}] }
+let pending = {};      // { "copierId:color": newLevel }
+let activeFilter = 'all';
+let visibleIds = new Set();
+
+// ── Load on startup ───────────────────────────────────────────────────────────
+async function connect() {
+  setStatus('Loading devices…', 'saving');
+  try {
+    const r = await fetch(`${apiBase}/api/copiers`);
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    const data = await r.json();
+    allDevices = data;
+    renderGrid();
+    setStatus(`✓ ${data.length} devices loaded`, 'done');
+    setTimeout(() => setStatus('—', ''), 3000);
+  } catch(e) {
+    setStatus(`Failed to load: ${e.message}`, 'error');
+    document.getElementById('loading').innerHTML =
+      `<div style="font-family:'JetBrains Mono',monospace;font-size:13px;color:var(--danger)">
+        ✗ Could not reach API: ${e.message}<br><br>
+        <span style="color:var(--muted)">Is the TonerTrack server running?</span>
+      </div>`;
+  }
+}
+
+window.addEventListener('load', connect);
+
+// ── Render ───────────────────────────────────────────────────────────────────
+function colorClass(color) {
+  return { cyan: 'dot-cyan', magenta: 'dot-magenta', yellow: 'dot-yellow', black: 'dot-black' }[color] || 'dot-black';
+}
+function fillClass(color) {
+  return { cyan: 'fill-cyan', magenta: 'fill-magenta', yellow: 'fill-yellow', black: 'fill-black' }[color] || 'fill-black';
+}
+function valClass(v) {
+  if (v >= 50) return 'val-high';
+  if (v >= 25) return 'val-mid';
+  return 'val-low';
+}
+
+function renderGrid() {
+  const grid = document.getElementById('grid');
+  document.getElementById('loading').style.display = 'none';
+  grid.style.display = 'grid';
+  grid.innerHTML = '';
+
+  allDevices.forEach(dev => {
+    const card = document.createElement('div');
+    card.className = 'device-card';
+    card.dataset.id = dev.id;
+    card.dataset.color = dev.isColor ? 'color' : 'bw';
+    card.dataset.name = dev.name.toLowerCase();
+
+    const tonersHtml = (dev.toners || []).map(t => {
+      const key = `${dev.id}:${t.color}`;
+      const lvl = pending[key] !== undefined ? pending[key] : t.level;
+      return `
+        <div class="toner-row" data-key="${key}">
+          <span class="toner-dot ${colorClass(t.color)}"></span>
+          <span class="toner-label">${t.color}</span>
+          <div class="toner-track">
+            <div class="toner-fill ${fillClass(t.color)}" style="width:${lvl}%"></div>
+            <input type="range" min="0" max="100" value="${lvl}"
+              oninput="onSlider('${dev.id}','${t.color}',this.value)"
+            />
+          </div>
+          <input class="toner-input" type="number" min="0" max="100" value="${lvl}"
+            onchange="onInput('${dev.id}','${t.color}',this.value)"
+            oninput="onInput('${dev.id}','${t.color}',this.value)"
+          />
+          <span class="toner-val ${valClass(lvl)}">${lvl}%</span>
+        </div>`;
+    }).join('');
+
+    card.innerHTML = `
+      <div class="card-head">
+        <div>
+          <div class="card-name">${dev.name}</div>
+          <div class="card-model">${dev.model}</div>
+        </div>
+        <span class="card-badge ${dev.isColor ? 'badge-color' : 'badge-bw'}">${dev.isColor ? 'Color' : 'B&W'}</span>
+      </div>
+      <div class="toners">${tonersHtml}</div>`;
+
+    grid.appendChild(card);
+  });
+
+  applyFilter();
+}
+
+// ── Slider / Input handlers ───────────────────────────────────────────────────
+function onSlider(copierId, color, value) {
+  const v = parseInt(value);
+  updateRow(copierId, color, v);
+}
+function onInput(copierId, color, value) {
+  let v = parseInt(value);
+  if (isNaN(v)) return;
+  v = Math.max(0, Math.min(100, v));
+  updateRow(copierId, color, v);
+}
+
+function updateRow(copierId, color, v) {
+  const key = `${copierId}:${color}`;
+  const dev = allDevices.find(d => d.id == copierId);
+  const orig = dev?.toners.find(t => t.color === color)?.level ?? 50;
+
+  if (v === orig) {
+    delete pending[key];
+  } else {
+    pending[key] = v;
+  }
+
+  // Update all DOM elements for this row
+  const rows = document.querySelectorAll(`[data-key="${key}"]`);
+  rows.forEach(row => {
+    row.querySelector('.toner-fill').style.width = v + '%';
+    row.querySelector('input[type="range"]').value = v;
+    row.querySelector('.toner-input').value = v;
+    const valEl = row.querySelector('.toner-val');
+    valEl.textContent = v + '%';
+    valEl.className = `toner-val ${valClass(v)}`;
+  });
+
+  // Mark card dirty
+  const card = document.querySelector(`.device-card[data-id="${copierId}"]`);
+  if (card) {
+    card.classList.toggle('dirty', Object.keys(pending).some(k => k.startsWith(copierId + ':')));
+  }
+
+  updateSaveBar();
+}
+
+// ── Save bar ──────────────────────────────────────────────────────────────────
+function updateSaveBar() {
+  const count = Object.keys(pending).length;
+  const bar = document.getElementById('save-bar');
+  const summary = document.getElementById('save-summary');
+  if (count === 0) {
+    bar.classList.remove('visible');
+  } else {
+    bar.classList.add('visible');
+    summary.innerHTML = `<strong>${count}</strong> unsaved change${count !== 1 ? 's' : ''}`;
+  }
+}
+
+function discardChanges() {
+  pending = {};
+  renderGrid();
+  updateSaveBar();
+  setStatus('Changes discarded', '');
+}
+
+function resetAll() {
+  discardChanges();
+}
+
+// ── Save all ──────────────────────────────────────────────────────────────────
+async function saveAll() {
+  const entries = Object.entries(pending);
+  if (!entries.length) return;
+
+  const overlay = document.getElementById('progress-overlay');
+  const progressBar = document.getElementById('progress-bar');
+  const progressText = document.getElementById('progress-text');
+  overlay.classList.add('show');
+
+  let done = 0;
+  let errors = 0;
+
+  for (const [key, level] of entries) {
+    const [copierId, color] = key.split(':');
+    progressText.textContent = `Saving ${done + 1} / ${entries.length}…`;
+    progressBar.style.width = (done / entries.length * 100) + '%';
+    try {
+      const r = await fetch(`${apiBase}/api/toners/${copierId}/${color}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ level })
+      });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      // Update local device state
+      const dev = allDevices.find(d => d.id == copierId);
+      if (dev) {
+        const toner = dev.toners.find(t => t.color === color);
+        if (toner) toner.level = level;
+      }
+    } catch(e) {
+      errors++;
+      console.error(`Failed ${key}:`, e);
+    }
+    done++;
+  }
+
+  progressBar.style.width = '100%';
+  await new Promise(r => setTimeout(r, 300));
+  overlay.classList.remove('show');
+
+  pending = {};
+  updateSaveBar();
+
+  // Mark all cards saved
+  document.querySelectorAll('.device-card').forEach(c => {
+    c.classList.remove('dirty');
+    if (!errors) {
+      c.classList.add('saved');
+      setTimeout(() => c.classList.remove('saved'), 2000);
+    }
+  });
+
+  if (errors) {
+    setStatus(`Saved with ${errors} error(s). Check console.`, 'error');
+  } else {
+    setStatus(`✓ All ${done} levels saved`, 'done');
+    setTimeout(() => setStatus('—', ''), 4000);
+  }
+}
+
+// ── Quick fill ────────────────────────────────────────────────────────────────
+function quickFill() {
+  const v = parseInt(document.getElementById('quick-val').value);
+  if (isNaN(v) || v < 0 || v > 100) return;
+
+  visibleIds.forEach(id => {
+    const dev = allDevices.find(d => d.id == id);
+    if (!dev) return;
+    dev.toners.forEach(t => {
+      updateRow(dev.id, t.color, v);
+    });
+  });
+}
+
+// ── Filter / Search ───────────────────────────────────────────────────────────
+function setFilter(f, btn) {
+  activeFilter = f;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  applyFilter();
+}
+
+function filterCards() { applyFilter(); }
+
+function applyFilter() {
+  const q = document.getElementById('search').value.toLowerCase();
+  visibleIds.clear();
+
+  document.querySelectorAll('.device-card').forEach(card => {
+    const id = card.dataset.id;
+    const isColor = card.dataset.color === 'color';
+    const name = card.dataset.name;
+
+    const matchSearch = !q || name.includes(q);
+    let matchFilter = true;
+    if (activeFilter === 'color') matchFilter = isColor;
+    if (activeFilter === 'bw') matchFilter = !isColor;
+    if (activeFilter === 'low') {
+      const dev = allDevices.find(d => d.id == id);
+      matchFilter = dev?.toners.some(t => {
+        const key = `${id}:${t.color}`;
+        const lvl = pending[key] !== undefined ? pending[key] : t.level;
+        return lvl < 25;
+      });
+    }
+
+    const visible = matchSearch && matchFilter;
+    card.style.display = visible ? '' : 'none';
+    if (visible) visibleIds.add(id);
+  });
+}
+
+function setStatus(msg, type) {
+  const el = document.getElementById('status-bar');
+  el.textContent = msg;
+  el.className = type;
+}
+</script>
+</body>
+</html>
