@@ -29,6 +29,7 @@ services:
       TZ: America/Chicago
       APP_PASSWORD: ${APP_PASSWORD}
       DATABASE_URL: postgresql://tonertrack:${DB_PASSWORD}@db:5432/tonertrack
+      PROBE_TOKEN: ${PROBE_TOKEN}
       PORT: "3000"
     depends_on:
       db:

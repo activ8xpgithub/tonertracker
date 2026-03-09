@@ -394,8 +394,47 @@ export default function DeviceDetail() {
               )}
             </div>
 
-            {/* MIDDLE PANE: Toner Stock + Checkout */}
+            {/* MIDDLE PANE: Toner Levels + Toner Stock + Checkout */}
             <div className="space-y-6">
+              {device.toners.length > 0 && (
+                <div className="rounded-2xl p-6" style={{ ...glassCard, border: "1px solid rgba(255,255,255,0.1)" }}>
+                  <h3 className="text-lg font-bold text-white mb-4 flex items-center gap-2">
+                    <Printer className="w-4 h-4 text-white/40" />
+                    Toner Levels
+                    <span className="ml-auto text-xs text-white/25 font-normal">via SNMP</span>
+                  </h3>
+                  <div className="space-y-3">
+                    {(['black','cyan','magenta','yellow'] as const).map(color => {
+                      const t = device.toners.find(t => t.color === color)
+                      if (!t) return null
+                      const low = t.level <= 15
+                      const warn = t.level <= 30 && t.level > 15
+                      const barColor = low ? 'bg-red-500'
+                        : warn ? 'bg-yellow-400'
+                        : color === 'black'   ? 'bg-zinc-400'
+                        : color === 'cyan'    ? 'bg-cyan-400'
+                        : color === 'magenta' ? 'bg-pink-400'
+                        : 'bg-yellow-300'
+                      const labelColor = low ? 'text-red-400' : warn ? 'text-yellow-400' : 'text-white/60'
+                      return (
+                        <div key={color}>
+                          <div className="flex items-center justify-between mb-1">
+                            <span className={`text-sm font-medium capitalize ${labelColor}`}>{t.name || color}</span>
+                            <div className="flex items-center gap-2">
+                              {low && <span className="text-xs text-red-400 font-semibold">Critical</span>}
+                              {warn && <span className="text-xs text-yellow-400 font-semibold">Low</span>}
+                              <span className={`text-sm font-bold tabular-nums ${labelColor}`}>{t.level}%</span>
+                            </div>
+                          </div>
+                          <div className="h-2 rounded-full bg-white/10 overflow-hidden">
+                            <div className={`h-full rounded-full transition-all ${barColor}`} style={{ width: `${t.level}%` }} />
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
               <div className="rounded-2xl p-6" style={{ ...glassCard, border: "1px solid rgba(255,255,255,0.1)" }}>
                 <h3 className="text-lg font-bold text-white mb-4 flex items-center gap-2">
                   <Package className="w-4 h-4 text-white/40" />

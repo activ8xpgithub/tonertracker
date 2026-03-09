@@ -14,6 +14,9 @@ const pool = new Pool({
   connectionTimeoutMillis: 5000,
 });
 
+// Run migrations
+pool.query(`ALTER TABLE toners ADD COLUMN IF NOT EXISTS part_number TEXT`).catch(() => {});
+
 const app = new Hono();
 
 app.use("/*", cors());
@@ -83,7 +86,7 @@ app.get("/api/copiers", async (c) => {
         `SELECT id, name, model, is_color as "isColor", ip_address as "ipAddress", serial_number as "serialNumber", manufacturer, asset_number as "assetNumber", is_active as "isActive", notes, building, room, admin_user as "adminUser", admin_pass as "adminPass" FROM copiers ORDER BY display_order, name`
       ),
       pool.query(
-        `SELECT copier_id, color, level, name FROM toners ORDER BY copier_id`
+        `SELECT copier_id, color, level, name, part_number as "partNumber" FROM toners ORDER BY copier_id`
       ),
       pool.query(
         `SELECT copier_id, COUNT(*)::int as count FROM work_orders WHERE status = 'open' GROUP BY copier_id`
@@ -93,7 +96,7 @@ app.get("/api/copiers", async (c) => {
     const tonerMap = new Map<number, any[]>();
     for (const t of toners.rows) {
       if (!tonerMap.has(t.copier_id)) tonerMap.set(t.copier_id, []);
-      tonerMap.get(t.copier_id)!.push({ color: t.color, level: t.level, name: t.name });
+      tonerMap.get(t.copier_id)!.push({ color: t.color, level: t.level, name: t.name, partNumber: t.partNumber });
     }
 
     const woMap = new Map<number, number>();
@@ -225,6 +228,51 @@ app.delete("/api/copiers/:id", async (c) => {
 });
 
 // ---------- Toners ----------
+
+// Probe updates copier info from SNMP (serial number, only if not already set)
+app.patch("/api/copiers/:id/snmp", async (c) => {
+  const probeToken = c.req.header("X-Probe-Token");
+  if (!probeToken || probeToken !== process.env.PROBE_TOKEN) {
+    return c.json({ error: "Unauthorized" }, 401);
+  }
+  const id = parseInt(c.req.param("id"));
+  const { serialNumber } = await c.req.json();
+  if (serialNumber) {
+    await pool.query(
+      `UPDATE copiers SET serial_number = $1, updated_at = NOW() WHERE id = $2 AND (serial_number IS NULL OR serial_number = '')`,
+      [serialNumber, id]
+    );
+  }
+  return c.json({ success: true });
+});
+
+// Probe upserts toner levels via SNMP
+app.post("/api/toners/:copierId/sync", async (c) => {
+  const probeToken = c.req.header("X-Probe-Token");
+  if (!probeToken || probeToken !== process.env.PROBE_TOKEN) {
+    return c.json({ error: "Unauthorized" }, 401);
+  }
+  const copierId = parseInt(c.req.param("copierId"));
+  const toners: Array<{ color: string; level: number; name: string; part_number?: string }> = await c.req.json();
+  for (const t of toners) {
+    const existing = await pool.query(
+      `SELECT id FROM toners WHERE copier_id = $1 AND color = $2`,
+      [copierId, t.color]
+    );
+    if (existing.rows.length > 0) {
+      await pool.query(
+        `UPDATE toners SET level = $1, name = $2, part_number = $3, updated_at = NOW() WHERE copier_id = $4 AND color = $5`,
+        [t.level, t.name, t.part_number || null, copierId, t.color]
+      );
+    } else {
+      await pool.query(
+        `INSERT INTO toners (copier_id, color, level, name, part_number) VALUES ($1, $2, $3, $4, $5)`,
+        [copierId, t.color, t.level, t.name, t.part_number || null]
+      );
+    }
+  }
+  return c.json({ success: true, updated: toners.length });
+});
 
 app.patch("/api/toners/:copierId/:color", async (c) => {
   try {
